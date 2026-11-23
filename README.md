@@ -1,0 +1,36 @@
+# Trailcase Support
+
+Trailcase is a fictional luggage store used to demonstrate AI-assisted customer support. The first milestone runs a chat turn from a Vue interface through Laravel and OpenAI, saves the result in MySQL, and restores the transcript on refresh.
+
+## Run locally
+
+You need Docker Desktop or Docker Engine with Compose v2. A server-side OpenAI project API key is required to generate live replies. The page and automated tests run without a key.
+
+1. Copy `.env.example` to `.env`. Run `Copy-Item .env.example .env` in PowerShell or `cp .env.example .env` in a POSIX shell.
+2. Set `OPENAI_API_KEY` in `.env` for live chat.
+3. Run `docker compose up --build --detach --wait`.
+4. Open [http://localhost:8000](http://localhost:8000) and ask **What can you help me with?** Refresh to verify that the transcript persists. Open a private window to check session isolation.
+
+The first run downloads base images, builds the Vue assets, initializes MySQL, and applies migrations automatically. Subsequent source changes require a rebuild. Stop the containers with `docker compose down`. Docker retains the local database and Laravel application key in named volumes.
+
+## Test
+
+```sh
+docker compose exec -T app sh docker/test.sh
+```
+
+The feature tests use an in-memory SQLite database and stub OpenAI responses. The Compose startup runs the actual migrations against MySQL.
+
+## Project documentation
+
+- [Architecture](docs/architecture.md) describes the request flow, schema, and choices that keep the deployment small.
+- [AI and evaluation](docs/ai-and-evaluation.md) explains the first API request and how to inspect it, with evaluation cases for the retrieval milestone.
+- [Operations](docs/operations.md) covers environment variables, logs, credentials, and common startup and request failures.
+
+## Milestones
+
+| Milestone | Scope |
+| --- | --- |
+| 1 | Docker setup, chat interface, server-side API integration, persisted transcript, and retry handling |
+| 2 | Knowledge articles, semantic retrieval, citations, human handoff, and signed webhook |
+| 3 | Admin inbox and article management, public HTTPS demo, and completed evaluation report |
