@@ -31,4 +31,4 @@ Compose is the local development setup. A public environment will need HTTPS, a 
 
 - Docker Desktop on Windows started Laravel, MySQL, and the queue worker. The chat page and bundled CSS and JavaScript returned HTTP 200.
 - A chat request with an invalid CSRF token returned HTTP 419. With a valid session and an empty API key, the endpoint returned HTTP 503.
-- The isolated Laravel suite passed 5 tests and 29 assertions. OpenAI responses were simulated. The live-response and MySQL transcript smoke test requires a locally configured OpenAI project key.
+- The isolated Laravel suite passed 9 tests and 69 assertions. It covers validation, request limits, recent conversation context, persistence, retries, and incomplete replies using simulated OpenAI responses. The live-response and MySQL transcript smoke test requires a locally configured OpenAI project key.

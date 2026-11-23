@@ -75,6 +75,84 @@ final class ChatTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_invalid_turns_are_rejected_before_writing_or_calling_openai(): void
+    {
+        $this->get('/')->assertOk();
+        $this->postJson('/chat/messages', ['message' => str_repeat('x', 1001), 'turn_id' => 'invalid'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['message', 'turn_id']);
+        $this->postJson('/chat/messages', ['message' => '   ', 'turn_id' => Str::uuid()->toString()])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['message']);
+
+        $this->assertDatabaseCount('conversations', 0);
+        $this->assertDatabaseCount('messages', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_openai_receives_only_the_six_latest_previous_messages_in_order(): void
+    {
+        Http::fake(['https://api.openai.com/v1/responses' => Http::response($this->reply())]);
+        $this->get('/')->assertOk();
+
+        for ($number = 1; $number <= 5; $number++) {
+            $this->postJson('/chat/messages', [
+                'message' => "Question $number",
+                'turn_id' => Str::uuid()->toString(),
+            ])->assertOk();
+        }
+
+        $requests = Http::recorded();
+        $input = $requests->last()[0]['input'];
+
+        $this->assertCount(5, $requests);
+        $this->assertSame(['user', 'assistant', 'user', 'assistant', 'user', 'assistant', 'user'], array_column($input, 'role'));
+        $this->assertSame(
+            ['Question 2', 'Question 3', 'Question 4', 'Question 5'],
+            array_values(array_column(array_filter($input, fn (array $message) => $message['role'] === 'user'), 'content')),
+        );
+        $this->assertDatabaseCount('messages', 10);
+    }
+
+    public function test_ninth_turn_within_a_minute_is_rate_limited_before_calling_openai(): void
+    {
+        $this->freezeTime();
+        Http::fake(['https://api.openai.com/v1/responses' => Http::response($this->reply())]);
+        $this->get('/')->assertOk();
+
+        for ($number = 1; $number <= 8; $number++) {
+            $this->postJson('/chat/messages', [
+                'message' => "Question $number",
+                'turn_id' => Str::uuid()->toString(),
+            ])->assertOk();
+        }
+
+        $this->postJson('/chat/messages', ['message' => 'One more', 'turn_id' => Str::uuid()->toString()])
+            ->assertTooManyRequests();
+
+        $this->assertDatabaseCount('messages', 16);
+        Http::assertSentCount(8);
+    }
+
+    public function test_incomplete_openai_output_is_never_saved_as_an_assistant_reply(): void
+    {
+        Http::fake(['https://api.openai.com/v1/responses' => Http::response([
+            ...$this->reply(),
+            'status' => 'incomplete',
+            'incomplete_details' => ['reason' => 'max_output_tokens'],
+        ])]);
+        $this->get('/')->assertOk();
+
+        $this->postJson('/chat/messages', ['message' => 'Hello', 'turn_id' => Str::uuid()->toString()])
+            ->assertServiceUnavailable()
+            ->assertJsonCount(1, 'messages')
+            ->assertJsonPath('messages.0.role', 'customer')
+            ->assertJsonPath('messages.0.body', 'Hello');
+
+        $this->assertDatabaseCount('messages', 1);
+        Http::assertSentCount(1);
+    }
+
     private function reply(): array
     {
         return [
