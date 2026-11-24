@@ -83,7 +83,7 @@ function submit() {
                 </div>
 
                 <div class="border-t border-stone-200 p-4 sm:p-6">
-                    <p v-if="!enabled" class="mb-3 text-sm text-amber-900">Set OPENAI_API_KEY in the server environment to enable chat.</p>
+                    <p v-if="!enabled" class="mb-3 text-sm text-amber-900">Set an API key for the configured provider to enable chat.</p>
                     <p v-if="error" role="alert" class="mb-3 text-sm text-red-800">{{ error }}</p>
                     <button v-if="enabled && retry && !sending" type="button" class="mb-3 rounded-lg border px-3 py-2 text-sm font-semibold"
                         @click="send(retry)">Retry message</button>

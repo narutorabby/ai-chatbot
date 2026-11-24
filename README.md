@@ -4,7 +4,7 @@ Trailcase is a fictional luggage store used to demonstrate AI-assisted customer 
 
 ## Run locally
 
-You need Docker Desktop or Docker Engine with Compose v2. A server-side OpenAI project API key is required to generate live replies. The page and automated tests run without a key.
+You need Docker Desktop or Docker Engine with Compose v2. Live chat uses OpenAI by default. The page and automated tests run without a key, and Groq is available for local live testing.
 
 1. Copy `.env.example` to `.env`. Run `Copy-Item .env.example .env` in PowerShell or `cp .env.example .env` in a POSIX shell.
 2. Set `OPENAI_API_KEY` in `.env` for live chat.
@@ -12,6 +12,8 @@ You need Docker Desktop or Docker Engine with Compose v2. A server-side OpenAI p
 4. Open [http://localhost:8000](http://localhost:8000) and ask **What can you help me with?** Refresh to verify that the transcript persists. Open a private window to check session isolation.
 
 The first run downloads base images, builds the Vue assets, initializes MySQL, and applies migrations automatically. Subsequent source changes require a rebuild. Stop the containers with `docker compose down`. Docker retains the local database and Laravel application key in named volumes.
+
+To try Groq locally, set `CHAT_PROVIDER=groq` and `GROQ_API_KEY` in `.env`, then run `docker compose up --detach --wait`. Use a key from the [GroqCloud console](https://console.groq.com/keys).
 
 ## Test
 

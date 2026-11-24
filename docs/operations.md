@@ -5,6 +5,9 @@ The Compose stack starts MySQL, waits until the app's database credentials can r
 | Variable | Default or use |
 | --- | --- |
 | `OPENAI_API_KEY` | Empty by default. Set locally for live responses. |
+| `CHAT_PROVIDER` | `openai` by default. Set to `groq` for a local Groq live test. |
+| `GROQ_API_KEY` | Empty by default. Required when Groq is selected. |
+| `GROQ_MODEL` | `openai/gpt-oss-20b` by default. |
 | `OPENAI_MODEL` | `gpt-5-mini`. A replacement model must support the Responses API with low reasoning effort. |
 | `APP_PORT` | `8000`, published only to loopback |
 | `APP_URL` | `http://localhost:8000`. Update it if you change the host port. |
@@ -21,7 +24,7 @@ The development server runs with `--no-reload` so its PHP child process inherits
 | Docker daemon unavailable | Start Docker Desktop and run `docker version`. Verify that both client and server are listed. |
 | Port 8000 is in use | Change `APP_PORT` and `APP_URL` in `.env`, then run `docker compose up --detach --wait`. |
 | App or database unhealthy | Run `docker compose ps` and `docker compose logs --tail=100 app mysql`. |
-| Chat is disabled | Set the key in `.env` and run `docker compose up --detach --wait` to recreate the app with the updated environment. |
+| Chat is disabled | Set the key for the selected provider in `.env` and run `docker compose up --detach --wait` to recreate the app with the updated environment. |
 | Reply unavailable | Check `docker compose logs --tail=100 app` for the upstream status and request ID. Check project billing or model access when relevant, then retry from the chat. |
 | Frontend or PHP edits are missing | Rebuild with `docker compose up --build --detach --wait`. |
 
@@ -31,4 +34,5 @@ Compose is the local development setup. A public environment will need HTTPS, a 
 
 - Docker Desktop on Windows started Laravel, MySQL, and the queue worker. The chat page and bundled CSS and JavaScript returned HTTP 200.
 - A chat request with an invalid CSRF token returned HTTP 419. With a valid session and an empty API key, the endpoint returned HTTP 503.
-- The isolated Laravel suite passed 9 tests and 69 assertions. It covers validation, request limits, recent conversation context, persistence, retries, and incomplete replies using simulated OpenAI responses. The live-response and MySQL transcript smoke test requires a locally configured OpenAI project key.
+- The isolated Laravel suite passed 10 tests and 74 assertions. It covers validation, request limits, recent conversation context, persistence, retries, incomplete replies, and routing to Groq with simulated provider responses.
+- A live Groq request with `openai/gpt-oss-20b` returned HTTP 200. Both messages were restored from MySQL on refresh. The app logged 117 input tokens and 67 output tokens for this smoke test.

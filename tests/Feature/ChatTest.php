@@ -153,6 +153,22 @@ final class ChatTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_groq_uses_its_own_key_and_responses_endpoint(): void
+    {
+        config(['services.chat_provider' => 'groq', 'services.groq.key' => 'groq-test-key']);
+        Http::fake(['https://api.groq.com/openai/v1/responses' => Http::response($this->reply())]);
+        $this->get('/')->assertOk();
+        $this->postJson('/chat/messages', ['message' => 'Hello', 'turn_id' => Str::uuid()->toString()])
+            ->assertOk()
+            ->assertJsonPath('messages.1.role', 'assistant');
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://api.groq.com/openai/v1/responses'
+            && $request->hasHeader('Authorization', 'Bearer groq-test-key')
+            && $request['model'] === 'openai/gpt-oss-20b'
+            && ! array_key_exists('store', $request->data()));
+    }
+
     private function reply(): array
     {
         return [

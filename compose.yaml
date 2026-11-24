@@ -20,6 +20,9 @@ services:
     environment:
       <<: *runtime
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      CHAT_PROVIDER: ${CHAT_PROVIDER:-openai}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5-mini}
     volumes:
       - app-state:/app-state

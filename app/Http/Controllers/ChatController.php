@@ -32,7 +32,7 @@ final class ChatController extends Controller
         ]);
 
         if (! $ai->enabled()) {
-            return response()->json(['message' => 'The assistant needs an OpenAI API key.'], 503);
+            return response()->json(['message' => 'The assistant needs an API key for its configured provider.'], 503);
         }
 
         $conversationId = $request->session()->get('chat.conversation_id');

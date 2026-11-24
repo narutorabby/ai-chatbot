@@ -8,6 +8,8 @@ Run `docker compose logs app` and find `openai.reply_received`. Compare `input_t
 
 Try changing the store instruction in the client and rebuilding. Send the same fictional question from a fresh browser session and compare the wording and output token count.
 
+For a local Groq run, the same client selects Groq's Responses endpoint and uses `GROQ_API_KEY` and `GROQ_MODEL`. The client omits the `store` option for Groq and parses the same message and usage fields. Look for `groq.reply_received` when checking tokens. [Groq Responses API](https://console.groq.com/docs/responses-api)
+
 ## Current behavior
 
 Milestone 1 sends store instructions and history. Treat generated policy or product details as unverified until retrieval and citations are wired up. The automated fixtures test parsing, persistence, replay, missing credentials, and an upstream rate-limit response. Live model quality requires a live request and a separate evaluation set.

@@ -9,31 +9,44 @@ use RuntimeException;
 
 final class OpenAiClient
 {
+    private const ENDPOINTS = [
+        'openai' => 'https://api.openai.com/v1/responses',
+        'groq' => 'https://api.groq.com/openai/v1/responses',
+    ];
+
     public function enabled(): bool
     {
-        return filled(config('services.openai.key'));
+        $provider = config('services.chat_provider');
+
+        return isset(self::ENDPOINTS[$provider]) && filled(config("services.$provider.key"));
     }
 
     public function reply(array $input): string
     {
-        $model = config('services.openai.model');
+        $provider = config('services.chat_provider');
+        $model = config("services.$provider.model");
         $started = hrtime(true);
 
+        $payload = [
+            'model' => $model,
+            'instructions' => 'You assist visitors to Trailcase, a fictional luggage store. Keep replies brief. Identify yourself as a demo assistant. Do not invent company policies, product details, or order status.',
+            'input' => $input,
+            'reasoning' => ['effort' => 'low'],
+            'max_output_tokens' => 400,
+        ];
+
+        if ($provider === 'openai') {
+            $payload['store'] = false;
+        }
+
         try {
-            $response = Http::withToken(config('services.openai.key'))
+            $response = Http::withToken(config("services.$provider.key"))
                 ->acceptJson()
                 ->connectTimeout(5)
                 ->timeout(20)
-                ->post('https://api.openai.com/v1/responses', [
-                    'model' => $model,
-                    'instructions' => 'You assist visitors to Trailcase, a fictional luggage store. Keep replies brief. Identify yourself as a demo assistant. Do not invent company policies, product details, or order status.',
-                    'input' => $input,
-                    'reasoning' => ['effort' => 'low'],
-                    'max_output_tokens' => 400,
-                    'store' => false,
-                ]);
+                ->post(self::ENDPOINTS[$provider], $payload);
         } catch (ConnectionException) {
-            Log::warning('openai.connection_failed');
+            Log::warning("$provider.connection_failed");
             throw new RuntimeException('The assistant is temporarily unavailable.');
         }
 
@@ -54,11 +67,11 @@ final class OpenAiClient
         ];
 
         if (! $response->successful() || $response->json('status') !== 'completed' || blank($text)) {
-            Log::warning('openai.reply_unavailable', $metadata);
+            Log::warning("$provider.reply_unavailable", $metadata);
             throw new RuntimeException('The assistant is temporarily unavailable.');
         }
 
-        Log::info('openai.reply_received', $metadata);
+        Log::info("$provider.reply_received", $metadata);
 
         return trim($text);
     }
