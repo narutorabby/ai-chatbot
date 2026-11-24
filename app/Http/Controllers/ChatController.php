@@ -6,6 +6,7 @@ use App\Services\KnowledgeRetriever;
 use App\Services\OpenAiClient;
 use App\Services\SupportWebhook;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -33,11 +34,12 @@ final class ChatController extends Controller
             'turn_id' => ['required', 'uuid'],
         ]);
 
-        if (! $ai->enabled()) {
+        $conversationId = $request->session()->get('chat.conversation_id');
+        $handedOff = $conversationId !== null && $this->needsHuman($conversationId);
+        if (! $ai->enabled() && ! $handedOff) {
             return response()->json(['message' => 'The assistant needs an API key for its configured provider.'], 503);
         }
 
-        $conversationId = $request->session()->get('chat.conversation_id');
         if ($conversationId === null) {
             $conversationId = DB::table('conversations')->insertGetId([
                 'public_id' => Str::uuid()->toString(),
@@ -61,12 +63,22 @@ final class ChatController extends Controller
             return response()->json($this->chatState($conversationId));
         }
 
+        if ($handedOff) {
+            return DB::transaction(function () use ($conversationId, $turn, $data) {
+                $conversation = DB::table('conversations')->where('id', $conversationId)->lockForUpdate()->first();
+                if ($conversation->resolved_at !== null && ! $turn->has('customer')) {
+                    return response()->json(['message' => 'This conversation is resolved.', ...$this->chatState($conversationId)], 409);
+                }
+                if (! $turn->has('customer')) {
+                    $this->record($conversationId, $data['turn_id'], 'customer', $data['message']);
+                }
+
+                return response()->json($this->chatState($conversationId));
+            });
+        }
+
         $customerMessageId = $turn['customer']->id
             ?? $this->record($conversationId, $data['turn_id'], 'customer', $data['message']);
-
-        if ($this->needsHuman($conversationId)) {
-            return response()->json($this->chatState($conversationId));
-        }
 
         $source = $knowledge->retrieve($data['message']);
         if ($source === null) {
@@ -103,6 +115,13 @@ final class ChatController extends Controller
         return response()->json($this->chatState($conversationId));
     }
 
+    public function startNew(Request $request): RedirectResponse
+    {
+        $request->session()->forget('chat.conversation_id');
+
+        return redirect('/');
+    }
+
     private function handoff(int $conversationId, string $turnId, string $reason, ?array $source = null): JsonResponse
     {
         DB::transaction(function () use ($conversationId, $turnId, $reason, $source) {
@@ -127,9 +146,13 @@ final class ChatController extends Controller
 
     private function chatState(?int $conversationId): array
     {
+        $conversation = $conversationId === null ? null : DB::table('conversations')->where('id', $conversationId)
+            ->first(['escalated_at', 'resolved_at']);
+
         return [
             'messages' => $this->messages($conversationId),
-            'needsHuman' => $conversationId !== null && $this->needsHuman($conversationId),
+            'needsHuman' => $conversation?->escalated_at !== null,
+            'resolved' => $conversation?->resolved_at !== null,
         ];
     }
 

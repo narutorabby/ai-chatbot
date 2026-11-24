@@ -15,6 +15,16 @@ The first run downloads base images, builds the Vue assets, initializes MySQL, a
 
 To try Groq locally, set `CHAT_PROVIDER=groq` and `GROQ_API_KEY` in `.env`, then run `docker compose up --detach --wait`. Use a key from the [GroqCloud console](https://console.groq.com/keys).
 
+## Try the support inbox
+
+Create a local administrator and enter a password at the hidden prompt:
+
+```sh
+docker compose exec app php artisan support:create-admin admin@example.test
+```
+
+Ask **If I return it, am I guaranteed a refund?** in a fresh chat. In a separate browser session, sign in at [localhost:8000/support](http://localhost:8000/support), open the handoff, send a reply, and resolve it. Refresh the customer chat to see the human reply and resolved state.
+
 ## Test
 
 ```sh

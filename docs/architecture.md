@@ -45,4 +45,10 @@ Phrase matching remains available when embeddings are unconfigured, unindexed, o
 
 Laravel marks a conversation for human support when no article meets the retrieval criteria, when a refund question matches the return-eligibility article, or when the model returns the abstention marker. The app commits the timestamp, reason, and visitor-facing message together. Later customer messages remain in the transcript and skip both model calls. Provider outages still produce a retryable error for sourced questions.
 
-Handoff also writes one `support.escalated` event and, when configured, a delivery job in the same MySQL transaction. The application and database queue share a connection, so the worker can only see the job after the handoff commits. The event table enforces uniqueness per conversation and event type. A support inbox and a manual handoff control are pending.
+Handoff also writes one `support.escalated` event and, when configured, a delivery job in the same MySQL transaction. The application and database queue share a connection, so the worker can only see the job after the handoff commits. The event table enforces uniqueness per conversation and event type.
+
+## Human support inbox
+
+Laravel session authentication and the `manage-support` gate protect the Blade inbox. The `users.is_admin` flag defaults to false. Only handed-off conversations are addressable through the inbox. An admin reply is a `support` message attributed to `messages.author_id`. The `conversations.resolved_at` timestamp closes the thread and moves it to the resolved view.
+
+Replies and resolution lock the conversation row before writing, as do subsequent customer messages in a handed-off conversation. A customer refresh reads support replies using the original session's conversation ID. Starting a new chat clears that session reference while retaining the earlier transcript in the inbox.

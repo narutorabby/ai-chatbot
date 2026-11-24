@@ -67,3 +67,11 @@ docker compose exec -d app sh -c 'php -S 0.0.0.0:8090 tests/Fixtures/webhook-rec
 Ask **If I return it, am I guaranteed a refund?** in a fresh chat. After the worker retries, run `docker compose exec -T app cat /tmp/trailcase-webhook.log`. The receiver validates the signature, simulates a 503, then returns 204 for the same event ID. Close the test receiver by removing the temporary settings and rerunning `docker compose up --detach --wait`.
 
 The local Docker smoke test verified both signatures and observed HTTP 503 followed by HTTP 204 for the same UUID. The Laravel suite passed 16 tests and 146 assertions, including event uniqueness and retry state.
+
+## Support inbox access
+
+Create an admin with `docker compose exec app php artisan support:create-admin admin@example.test`. Enter a password of 12–72 bytes at the hidden prompt. There is no seeded admin password. The command refuses an email address already in use. Sign in at `/support` in a separate browser session from the customer chat.
+
+An admin can view open and resolved handoffs, reply to open conversations, and resolve them. Customer messages and support replies share the same transcript. Customers refresh to see replies and can start a new chat after resolution.
+
+The Docker suite passed 19 tests and 189 assertions, including guest and non-admin access checks. A MySQL smoke test used separate customer and admin sessions to verify handoff, sign-in, a human reply, resolution, and customer refresh.
