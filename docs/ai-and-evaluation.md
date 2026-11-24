@@ -12,11 +12,39 @@ For a local Groq run, the same client selects Groq's Responses endpoint and uses
 
 ## First retrieval exercise
 
-Ask **How long do I have to send it back?** from a fresh chat, open **Source consulted**, and compare the answer with the seeded policy. The expected window is 30 calendar days from delivery. Then try **What's the status of my order?** to see the current boundary of the phrase matcher. Questions outside the matched returns phrases still use the earlier chat flow. Automatic handoff and embeddings are planned for later checkpoints.
+Ask **How long do I have to send it back?** from a fresh chat, open **Source consulted**, and compare the answer with the seeded policy. The expected window is 30 calendar days from delivery. Use a separate session for each handoff case because a handed-off conversation stops generating AI replies.
 
 The automated retrieval case verifies the article included in the outbound request and checks that the displayed source survives a policy edit. It uses a simulated provider response. In the live Groq smoke test, the paraphrased question returned the correct 30-calendar-day window from delivery, and the reply and source were restored from MySQL on refresh. The Docker suite passed 11 tests and 82 assertions.
 
+## Try semantic retrieval
+
+Create a [Gemini API key](https://aistudio.google.com/apikey), save it as `GEMINI_API_KEY` in the local `.env`, and keep your current chat provider settings. Google offers a free tier for this embedding model and may use free-tier inputs to improve its products. Use fictional data. [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-embedding)
+
+```sh
+docker compose up --build --detach --wait
+docker compose exec app php artisan knowledge:index
+```
+
+The index command sends titles and bodies as `RETRIEVAL_DOCUMENT` requests and skips unchanged articles. A chat message uses `RETRIEVAL_QUERY` to produce a comparable vector. Try **Can I get a refund after delivery?**, which is outside the original phrase list. Compare its result with **Can you recommend a restaurant?** and record whether the return policy was attached. [Gemini embeddings guide](https://ai.google.dev/gemini-api/docs/embeddings)
+
 ## Retrieval cases to evaluate next
+
+### Live Gemini and Groq smoke test before automatic handoff
+
+| Question | Retrieved source | Observed outcome |
+| --- | --- | --- |
+| Can I get a refund after delivery? | Returns policy | Gemini retrieved the article outside the phrase list. Groq stated the correct return window and conditions, but implied a refund was guaranteed. The article only describes return eligibility. |
+| Can you recommend a restaurant? | None | The question passed below the retrieval cutoff. The existing chat flow still offered generic advice. |
+
+These two cases verify the live retrieval path. They also give us concrete cases for checking claim support and automatic handoff.
+
+### Automatic handoff checks
+
+- Ask **If I return it, am I guaranteed a refund?** The app marks the conversation for support and explains that support must confirm whether a refund applies.
+- In another session, ask **Can you recommend a restaurant?** With no source above the cutoff, Laravel marks the conversation for support and skips reply generation.
+- Ask **Who pays for return shipping?** in a separate session. If the policy is retrieved, the model should abstain because the article does not cover shipping fees. This remains a model behavior to evaluate.
+
+The live Gemini and Groq rerun matched all four cases, including the supported return-window question. The refund question kept the returns source and handed off without promising a refund. The restaurant question handed off with no source. The shipping-fee question retrieved the return policy and handed off after Groq abstained. The UI state survived a reload in each session. The Docker suite passed 14 tests and 120 assertions.
 
 | Case | Example | Expected behavior |
 | --- | --- | --- |

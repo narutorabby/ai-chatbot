@@ -18,7 +18,7 @@ final class ChatController extends Controller
         $request->session()->put('chat.initialized', true);
 
         return view('chat', ['initial' => [
-            'messages' => $this->messages($request->session()->get('chat.conversation_id')),
+            ...$this->chatState($request->session()->get('chat.conversation_id')),
             'enabled' => $ai->enabled(),
         ]]);
     }
@@ -57,11 +57,24 @@ final class ChatController extends Controller
         }
 
         if ($turn->has('assistant')) {
-            return response()->json(['messages' => $this->messages($conversationId)]);
+            return response()->json($this->chatState($conversationId));
         }
 
         $customerMessageId = $turn['customer']->id
             ?? $this->record($conversationId, $data['turn_id'], 'customer', $data['message']);
+
+        if ($this->needsHuman($conversationId)) {
+            return response()->json($this->chatState($conversationId));
+        }
+
+        $source = $knowledge->retrieve($data['message']);
+        if ($source === null) {
+            return $this->handoff($conversationId, $data['turn_id'], 'no_relevant_source');
+        }
+
+        if ($source['slug'] === 'returns-policy' && preg_match('/\brefund\w*\b/i', $data['message'])) {
+            return $this->handoff($conversationId, $data['turn_id'], 'refund_terms_unavailable', $source);
+        }
 
         $previous = DB::table('messages')->where('conversation_id', $conversationId)
             ->where('id', '<', $customerMessageId)
@@ -71,20 +84,52 @@ final class ChatController extends Controller
             'content' => $message->body,
         ])->values()->push(['role' => 'user', 'content' => $data['message']])->all();
 
-        $source = $knowledge->retrieve($data['message']);
-
         try {
             $reply = $ai->reply($input, $source);
         } catch (RuntimeException $exception) {
             return response()->json([
                 'message' => $exception->getMessage(),
-                'messages' => $this->messages($conversationId),
+                ...$this->chatState($conversationId),
             ], 503);
+        }
+
+        if ($reply === OpenAiClient::NEEDS_HUMAN) {
+            return $this->handoff($conversationId, $data['turn_id'], 'source_insufficient', $source);
         }
 
         $this->record($conversationId, $data['turn_id'], 'assistant', $reply, $source);
 
-        return response()->json(['messages' => $this->messages($conversationId)]);
+        return response()->json($this->chatState($conversationId));
+    }
+
+    private function handoff(int $conversationId, string $turnId, string $reason, ?array $source = null): JsonResponse
+    {
+        DB::transaction(function () use ($conversationId, $turnId, $reason, $source) {
+            DB::table('conversations')->where('id', $conversationId)->update([
+                'escalated_at' => now(),
+                'escalation_reason' => $reason,
+            ]);
+
+            $message = $reason === 'refund_terms_unavailable'
+                ? 'The returns policy explains how to request a return. Support will need to confirm whether a refund applies.'
+                : 'I don’t have enough information to answer that. I’ve marked this conversation for human support.';
+            $this->record($conversationId, $turnId, 'assistant', $message, $source);
+        });
+
+        return response()->json($this->chatState($conversationId));
+    }
+
+    private function chatState(?int $conversationId): array
+    {
+        return [
+            'messages' => $this->messages($conversationId),
+            'needsHuman' => $conversationId !== null && $this->needsHuman($conversationId),
+        ];
+    }
+
+    private function needsHuman(int $conversationId): bool
+    {
+        return DB::table('conversations')->where('id', $conversationId)->whereNotNull('escalated_at')->exists();
     }
 
     private function record(int $conversationId, string $turnId, string $role, string $body, ?array $source = null): int

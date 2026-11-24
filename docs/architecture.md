@@ -39,8 +39,10 @@ The interface shows the latest 50 messages. Model input includes up to six earli
 
 `knowledge_articles` stores the seeded policy under the unique slug `returns-policy`. The retriever matches a short list of returns phrases in the current question, then looks up the article. Laravel sends the article text with the model instructions and saves the exact article snapshot as nullable `messages.source`. The chat displays that snapshot as **Source consulted**, including after an article edit or page refresh.
 
-This checkpoint uses phrase matching to make the retrieval step observable without an embeddings credential. Unmatched questions follow the original chat path. The source display records the article passed to the model. Evaluating whether it supports the generated answer is a separate check.
+Phrase matching remains available when embeddings are unconfigured, unindexed, or temporarily unavailable. With a Gemini key and indexed articles, the app embeds the current question, compares it with each eligible article vector using cosine similarity, and takes the highest-scoring result above the threshold. Each vector has a model ID and a content hash, so edits invalidate the prior vector until it is reindexed. The source display records the article consulted, and evaluation checks whether it supports the answer.
 
-## Planned additions
+## Automatic handoff
 
-The next retrieval checkpoint adds embeddings and ranks short article vectors in PHP. Review the evaluation set before choosing a relevance cutoff. Milestone 2 also adds handoff state and persisted webhook events. The Compose worker will deliver webhook jobs once handoff is implemented.
+Laravel marks a conversation for human support when no article meets the retrieval criteria, when a refund question matches the return-eligibility article, or when the model returns the abstention marker. The app commits the timestamp, reason, and visitor-facing message together. Later customer messages remain in the transcript and skip both model calls. Provider outages still produce a retryable error for sourced questions.
+
+Handoff currently records queue eligibility in MySQL. A support inbox, a manual handoff control, and signed webhook delivery are pending.

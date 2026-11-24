@@ -1,8 +1,9 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue';
 
-const props = defineProps({ messages: Array, enabled: Boolean });
+const props = defineProps({ messages: Array, enabled: Boolean, needsHuman: Boolean });
 const transcript = ref(props.messages);
+const needsHuman = ref(props.needsHuman);
 const draft = ref('');
 const sending = ref(false);
 const error = ref('');
@@ -10,6 +11,8 @@ const pending = ref(null);
 const messageList = ref(null);
 
 const unanswered = computed(() => {
+    if (needsHuman.value) return null;
+
     const last = transcript.value.at(-1);
     return last?.role === 'customer' ? { message: last.body, turn_id: last.turn_id } : null;
 });
@@ -41,6 +44,7 @@ async function send(turn) {
         });
         const data = await response.json();
         if (data.messages) transcript.value = data.messages;
+        if (typeof data.needsHuman === 'boolean') needsHuman.value = data.needsHuman;
         if (!response.ok) throw new Error(data.message || 'Could not send the message.');
         pending.value = null;
     } catch (failure) {
@@ -76,7 +80,7 @@ function assistantTextParts(text) {
 
             <section aria-label="Support chat" class="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
                 <div ref="messageList" role="log" aria-label="Conversation" class="flex h-[min(55vh,30rem)] flex-col gap-4 overflow-y-auto p-5 sm:p-7">
-                    <p v-if="!transcript.length" class="my-auto text-center text-stone-600">Start by asking what the Trailcase assistant can help with.</p>
+                    <p v-if="!transcript.length" class="my-auto text-center text-stone-600">Try asking how long you have to request a return.</p>
                     <div v-for="message in transcript" :key="message.id"
                         :class="message.role === 'customer' ? 'self-end bg-emerald-900 text-white' : 'self-start bg-stone-100'"
                         class="max-w-[90%] rounded-2xl px-4 py-3 sm:max-w-[75%]">
@@ -96,6 +100,7 @@ function assistantTextParts(text) {
                 </div>
 
                 <div class="border-t border-stone-200 p-4 sm:p-6">
+                    <p v-if="needsHuman" role="status" class="mb-3 text-sm font-semibold text-emerald-900">Marked for human support</p>
                     <p v-if="!enabled" class="mb-3 text-sm text-amber-900">Set an API key for the configured provider to enable chat.</p>
                     <p v-if="error" role="alert" class="mb-3 text-sm text-red-800">{{ error }}</p>
                     <button v-if="enabled && retry && !sending" type="button" class="mb-3 rounded-lg border px-3 py-2 text-sm font-semibold"

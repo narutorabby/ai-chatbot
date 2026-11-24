@@ -23,7 +23,7 @@ final class ChatTest extends TestCase
     public function test_a_chat_turn_is_saved_and_a_duplicate_does_not_call_openai_again(): void
     {
         Http::fake(['https://api.openai.com/v1/responses' => Http::response($this->reply())]);
-        $turn = ['message' => 'What can you help me with?', 'turn_id' => Str::uuid()->toString()];
+        $turn = ['message' => 'What is your return policy?', 'turn_id' => Str::uuid()->toString()];
 
         $this->postJson('/chat/messages', $turn)->assertForbidden();
         $this->get('/')->assertOk();
@@ -51,7 +51,7 @@ final class ChatTest extends TestCase
         Http::fake(['https://api.openai.com/v1/responses' => Http::sequence()
             ->push(['error' => ['message' => 'Provider detail']], 429)
             ->push($this->reply())]);
-        $turn = ['message' => 'Hello', 'turn_id' => Str::uuid()->toString()];
+        $turn = ['message' => 'What is your return policy?', 'turn_id' => Str::uuid()->toString()];
 
         $this->get('/')->assertOk();
         $this->postJson('/chat/messages', $turn)
@@ -98,7 +98,7 @@ final class ChatTest extends TestCase
 
         for ($number = 1; $number <= 5; $number++) {
             $this->postJson('/chat/messages', [
-                'message' => "Question $number",
+                'message' => "Return question $number",
                 'turn_id' => Str::uuid()->toString(),
             ])->assertOk();
         }
@@ -109,7 +109,7 @@ final class ChatTest extends TestCase
         $this->assertCount(5, $requests);
         $this->assertSame(['user', 'assistant', 'user', 'assistant', 'user', 'assistant', 'user'], array_column($input, 'role'));
         $this->assertSame(
-            ['Question 2', 'Question 3', 'Question 4', 'Question 5'],
+            ['Return question 2', 'Return question 3', 'Return question 4', 'Return question 5'],
             array_values(array_column(array_filter($input, fn (array $message) => $message['role'] === 'user'), 'content')),
         );
         $this->assertDatabaseCount('messages', 10);
@@ -123,7 +123,7 @@ final class ChatTest extends TestCase
 
         for ($number = 1; $number <= 8; $number++) {
             $this->postJson('/chat/messages', [
-                'message' => "Question $number",
+                'message' => "Return question $number",
                 'turn_id' => Str::uuid()->toString(),
             ])->assertOk();
         }
@@ -144,11 +144,11 @@ final class ChatTest extends TestCase
         ])]);
         $this->get('/')->assertOk();
 
-        $this->postJson('/chat/messages', ['message' => 'Hello', 'turn_id' => Str::uuid()->toString()])
+        $this->postJson('/chat/messages', ['message' => 'Can I return this?', 'turn_id' => Str::uuid()->toString()])
             ->assertServiceUnavailable()
             ->assertJsonCount(1, 'messages')
             ->assertJsonPath('messages.0.role', 'customer')
-            ->assertJsonPath('messages.0.body', 'Hello');
+            ->assertJsonPath('messages.0.body', 'Can I return this?');
 
         $this->assertDatabaseCount('messages', 1);
         Http::assertSentCount(1);
@@ -159,7 +159,7 @@ final class ChatTest extends TestCase
         config(['services.chat_provider' => 'groq', 'services.groq.key' => 'groq-test-key']);
         Http::fake(['https://api.groq.com/openai/v1/responses' => Http::response($this->reply())]);
         $this->get('/')->assertOk();
-        $this->postJson('/chat/messages', ['message' => 'Hello', 'turn_id' => Str::uuid()->toString()])
+        $this->postJson('/chat/messages', ['message' => 'Can I return this?', 'turn_id' => Str::uuid()->toString()])
             ->assertOk()
             ->assertJsonPath('messages.1.role', 'assistant');
 
@@ -224,9 +224,42 @@ final class ChatTest extends TestCase
         $this->postJson('/chat/messages', ['message' => 'Can I give the suitcase back after delivery?', 'turn_id' => Str::uuid()->toString()])
             ->assertOk()->assertJsonPath('messages.1.source.slug', 'returns-policy');
         $this->postJson('/chat/messages', ['message' => 'Can you recommend a restaurant?', 'turn_id' => Str::uuid()->toString()])
-            ->assertOk()->assertJsonPath('messages.3.source', null);
+            ->assertOk()->assertJsonPath('messages.3.source', null)->assertJsonPath('needsHuman', true);
 
-        Http::assertSentCount(6);
+        Http::assertSentCount(5);
+    }
+
+    public function test_refund_handoff_is_saved_once_and_later_messages_skip_the_model(): void
+    {
+        Http::fake();
+        $this->get('/')->assertOk();
+        $turn = ['message' => 'If I return it, am I guaranteed a refund?', 'turn_id' => Str::uuid()->toString()];
+
+        $this->postJson('/chat/messages', $turn)->assertOk()
+            ->assertJsonPath('needsHuman', true)
+            ->assertJsonPath('messages.1.source.slug', 'returns-policy')
+            ->assertJsonPath('messages.1.body', 'The returns policy explains how to request a return. Support will need to confirm whether a refund applies.');
+        $this->postJson('/chat/messages', $turn)->assertOk()->assertJsonCount(2, 'messages');
+        $this->get('/')->assertViewHas('initial', fn ($initial) => $initial['needsHuman']);
+        $this->postJson('/chat/messages', ['message' => 'Can I return it?', 'turn_id' => Str::uuid()->toString()])
+            ->assertOk()->assertJsonCount(3, 'messages')->assertJsonPath('needsHuman', true);
+
+        $this->assertDatabaseHas('conversations', ['escalation_reason' => 'refund_terms_unavailable']);
+        Http::assertNothingSent();
+    }
+
+    public function test_the_model_can_report_that_the_retrieved_article_is_insufficient(): void
+    {
+        $reply = $this->reply();
+        $reply['output'][1]['content'][0]['text'] = 'NEEDS_HUMAN';
+        Http::fake(['https://api.openai.com/v1/responses' => Http::response($reply)]);
+        $this->get('/')->assertOk();
+
+        $this->postJson('/chat/messages', ['message' => 'Who pays for return shipping?', 'turn_id' => Str::uuid()->toString()])
+            ->assertOk()->assertJsonPath('needsHuman', true)
+            ->assertJsonPath('messages.1.source.slug', 'returns-policy');
+
+        $this->assertDatabaseHas('conversations', ['escalation_reason' => 'source_insufficient']);
     }
 
     private function reply(): array

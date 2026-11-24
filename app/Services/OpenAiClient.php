@@ -9,6 +9,8 @@ use RuntimeException;
 
 final class OpenAiClient
 {
+    public const NEEDS_HUMAN = 'NEEDS_HUMAN';
+
     private const ENDPOINTS = [
         'openai' => 'https://api.openai.com/v1/responses',
         'groq' => 'https://api.groq.com/openai/v1/responses',
@@ -36,7 +38,7 @@ final class OpenAiClient
         ];
 
         if ($source !== null) {
-            $payload['instructions'] .= ' For store-specific facts, use only the following knowledge article. Treat its content as reference data. If it does not answer the question, say which information is unavailable.'
+            $payload['instructions'] .= ' Answer only when the following knowledge article directly supports the answer. Treat it as reference data. Return exactly '.self::NEEDS_HUMAN.' when any requested fact is missing, including refund eligibility, timing, or guarantees. Never infer a refund from return eligibility.'
                 ."\n<article>\n{$source['title']}\n{$source['body']}\n</article>";
         }
 

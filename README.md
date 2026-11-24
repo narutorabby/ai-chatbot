@@ -9,7 +9,7 @@ You need Docker Desktop or Docker Engine with Compose v2. Live chat uses OpenAI 
 1. Copy `.env.example` to `.env`. Run `Copy-Item .env.example .env` in PowerShell or `cp .env.example .env` in a POSIX shell.
 2. Set `OPENAI_API_KEY` in `.env` for live chat.
 3. Run `docker compose up --build --detach --wait`.
-4. Open [http://localhost:8000](http://localhost:8000) and ask **What can you help me with?** Refresh to verify that the transcript persists. Open a private window to check session isolation.
+4. Open [http://localhost:8000](http://localhost:8000) and ask **How long do I have to send it back?** Refresh to verify that the transcript persists. Try each handoff example in a fresh private window.
 
 The first run downloads base images, builds the Vue assets, initializes MySQL, and applies migrations automatically. Subsequent source changes require a rebuild. Stop the containers with `docker compose down`. Docker retains the local database and Laravel application key in named volumes.
 
