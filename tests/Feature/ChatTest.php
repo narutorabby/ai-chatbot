@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -167,6 +168,27 @@ final class ChatTest extends TestCase
             && $request->hasHeader('Authorization', 'Bearer groq-test-key')
             && $request['model'] === 'openai/gpt-oss-20b'
             && ! array_key_exists('store', $request->data()));
+    }
+
+    public function test_returns_paraphrase_includes_the_policy_and_preserves_its_source_on_refresh(): void
+    {
+        Http::fake(['https://api.openai.com/v1/responses' => Http::response($this->reply())]);
+        $this->get('/')->assertOk();
+
+        $response = $this->postJson('/chat/messages', [
+            'message' => 'How long do I have to send it back?',
+            'turn_id' => Str::uuid()->toString(),
+        ])->assertOk()
+            ->assertJsonPath('messages.0.source', null)
+            ->assertJsonPath('messages.1.source.slug', 'returns-policy')
+            ->assertJsonPath('messages.1.source.title', 'Trailcase Returns Policy');
+
+        $source = $response->json('messages.1.source');
+        $this->assertStringContainsString('30 calendar days', $source['body']);
+        Http::assertSent(fn (Request $request) => str_contains($request['instructions'], $source['body']));
+
+        DB::table('knowledge_articles')->where('slug', 'returns-policy')->update(['body' => 'Edited policy.']);
+        $this->get('/')->assertViewHas('initial', fn ($initial) => $initial['messages'][1]->source === $source);
     }
 
     private function reply(): array

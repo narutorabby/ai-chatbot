@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\KnowledgeRetriever;
 use App\Services\OpenAiClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ final class ChatController extends Controller
         ]]);
     }
 
-    public function send(Request $request, OpenAiClient $ai): JsonResponse
+    public function send(Request $request, OpenAiClient $ai, KnowledgeRetriever $knowledge): JsonResponse
     {
         abort_unless($request->session()->get('chat.initialized'), 403);
 
@@ -70,8 +71,10 @@ final class ChatController extends Controller
             'content' => $message->body,
         ])->values()->push(['role' => 'user', 'content' => $data['message']])->all();
 
+        $source = $knowledge->retrieve($data['message']);
+
         try {
-            $reply = $ai->reply($input);
+            $reply = $ai->reply($input, $source);
         } catch (RuntimeException $exception) {
             return response()->json([
                 'message' => $exception->getMessage(),
@@ -79,19 +82,20 @@ final class ChatController extends Controller
             ], 503);
         }
 
-        $this->record($conversationId, $data['turn_id'], 'assistant', $reply);
+        $this->record($conversationId, $data['turn_id'], 'assistant', $reply, $source);
 
         return response()->json(['messages' => $this->messages($conversationId)]);
     }
 
-    private function record(int $conversationId, string $turnId, string $role, string $body): int
+    private function record(int $conversationId, string $turnId, string $role, string $body, ?array $source = null): int
     {
-        return DB::transaction(function () use ($conversationId, $turnId, $role, $body) {
+        return DB::transaction(function () use ($conversationId, $turnId, $role, $body, $source) {
             $id = DB::table('messages')->insertGetId([
                 'conversation_id' => $conversationId,
                 'turn_id' => $turnId,
                 'role' => $role,
                 'body' => $body,
+                'source' => $source === null ? null : json_encode($source, JSON_THROW_ON_ERROR),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -108,7 +112,11 @@ final class ChatController extends Controller
         }
 
         return DB::table('messages')->where('conversation_id', $conversationId)
-            ->orderByDesc('id')->limit(50)->get(['id', 'role', 'body', 'turn_id'])
-            ->reverse()->values()->all();
+            ->orderByDesc('id')->limit(50)->get(['id', 'role', 'body', 'turn_id', 'source'])
+            ->reverse()->values()->map(function (object $message) {
+                $message->source = $message->source === null ? null : json_decode($message->source, true, flags: JSON_THROW_ON_ERROR);
+
+                return $message;
+            })->all();
     }
 }

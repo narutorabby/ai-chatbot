@@ -59,6 +59,10 @@ function submit() {
     draft.value = '';
     send(turn);
 }
+
+function assistantTextParts(text) {
+    return text.split(/\*\*([^*\n]+)\*\*/g);
+}
 </script>
 
 <template>
@@ -77,7 +81,16 @@ function submit() {
                         :class="message.role === 'customer' ? 'self-end bg-emerald-900 text-white' : 'self-start bg-stone-100'"
                         class="max-w-[90%] rounded-2xl px-4 py-3 sm:max-w-[75%]">
                         <p class="mb-1 text-xs font-semibold">{{ message.role === 'customer' ? 'You' : 'Trailcase assistant' }}</p>
-                        <p class="whitespace-pre-wrap break-words text-sm leading-6">{{ message.body }}</p>
+                        <p class="whitespace-pre-wrap break-words text-sm leading-6">
+                            <template v-if="message.role === 'assistant'">
+                                <template v-for="(part, index) in assistantTextParts(message.body)" :key="index"><strong v-if="index % 2">{{ part }}</strong><template v-else>{{ part }}</template></template>
+                            </template>
+                            <template v-else>{{ message.body }}</template>
+                        </p>
+                        <details v-if="message.source" class="mt-2 text-xs text-emerald-900">
+                            <summary class="cursor-pointer font-semibold">Source consulted · {{ message.source.title }}</summary>
+                            <p class="mt-2 leading-5">{{ message.source.body }}</p>
+                        </details>
                     </div>
                     <p v-if="sending" class="text-sm text-stone-600">Waiting for a reply…</p>
                 </div>

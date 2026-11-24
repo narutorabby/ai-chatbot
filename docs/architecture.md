@@ -35,6 +35,12 @@ The API accepts a turn UUID and message text. Laravel serializes requests for th
 
 The interface shows the latest 50 messages. Model input includes up to six earlier messages plus the current question. The two limits serve different purposes. Transcript storage supports history, while a bounded prompt controls request size.
 
+## First retrieval checkpoint
+
+`knowledge_articles` stores the seeded policy under the unique slug `returns-policy`. The retriever matches a short list of returns phrases in the current question, then looks up the article. Laravel sends the article text with the model instructions and saves the exact article snapshot as nullable `messages.source`. The chat displays that snapshot as **Source consulted**, including after an article edit or page refresh.
+
+This checkpoint uses phrase matching to make the retrieval step observable without an embeddings credential. Unmatched questions follow the original chat path. The source display records the article passed to the model. Evaluating whether it supports the generated answer is a separate check.
+
 ## Planned additions
 
-Milestone 2 adds published knowledge articles and their embeddings, citation snapshots, handoff state, and persisted webhook events. The first retrieval implementation will rank short article vectors in PHP. Review the evaluation set before choosing a relevance cutoff. The worker is already part of Compose and will deliver webhook jobs once handoff is implemented.
+The next retrieval checkpoint adds embeddings and ranks short article vectors in PHP. Review the evaluation set before choosing a relevance cutoff. Milestone 2 also adds handoff state and persisted webhook events. The Compose worker will deliver webhook jobs once handoff is implemented.

@@ -10,9 +10,11 @@ Try changing the store instruction in the client and rebuilding. Send the same f
 
 For a local Groq run, the same client selects Groq's Responses endpoint and uses `GROQ_API_KEY` and `GROQ_MODEL`. The client omits the `store` option for Groq and parses the same message and usage fields. Look for `groq.reply_received` when checking tokens. [Groq Responses API](https://console.groq.com/docs/responses-api)
 
-## Current behavior
+## First retrieval exercise
 
-Milestone 1 sends store instructions and history. Treat generated policy or product details as unverified until retrieval and citations are wired up. The automated fixtures test parsing, persistence, replay, missing credentials, and an upstream rate-limit response. Live model quality requires a live request and a separate evaluation set.
+Ask **How long do I have to send it back?** from a fresh chat, open **Source consulted**, and compare the answer with the seeded policy. The expected window is 30 calendar days from delivery. Then try **What's the status of my order?** to see the current boundary of the phrase matcher. Questions outside the matched returns phrases still use the earlier chat flow. Automatic handoff and embeddings are planned for later checkpoints.
+
+The automated retrieval case verifies the article included in the outbound request and checks that the displayed source survives a policy edit. It uses a simulated provider response. In the live Groq smoke test, the paraphrased question returned the correct 30-calendar-day window from delivery, and the reply and source were restored from MySQL on refresh. The Docker suite passed 11 tests and 82 assertions.
 
 ## Retrieval cases to evaluate next
 
