@@ -27,7 +27,7 @@ The feature tests use an in-memory SQLite database and stub OpenAI responses. Th
 
 - [Architecture](docs/architecture.md) describes the request flow, schema, and choices that keep the deployment small.
 - [AI and evaluation](docs/ai-and-evaluation.md) explains the first API request and how to inspect it, with evaluation cases for the retrieval milestone.
-- [Operations](docs/operations.md) covers environment variables, logs, credentials, and common startup and request failures.
+- [Operations](docs/operations.md) covers environment variables, logs, credentials, request failures, and signed webhook verification.
 
 ## Milestones
 

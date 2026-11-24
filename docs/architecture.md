@@ -45,4 +45,4 @@ Phrase matching remains available when embeddings are unconfigured, unindexed, o
 
 Laravel marks a conversation for human support when no article meets the retrieval criteria, when a refund question matches the return-eligibility article, or when the model returns the abstention marker. The app commits the timestamp, reason, and visitor-facing message together. Later customer messages remain in the transcript and skip both model calls. Provider outages still produce a retryable error for sourced questions.
 
-Handoff currently records queue eligibility in MySQL. A support inbox, a manual handoff control, and signed webhook delivery are pending.
+Handoff also writes one `support.escalated` event and, when configured, a delivery job in the same MySQL transaction. The application and database queue share a connection, so the worker can only see the job after the handoff commits. The event table enforces uniqueness per conversation and event type. A support inbox and a manual handoff control are pending.

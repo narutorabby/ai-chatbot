@@ -12,6 +12,8 @@ x-runtime: &runtime
   SESSION_DRIVER: database
   CACHE_STORE: database
   QUEUE_CONNECTION: database
+  SUPPORT_WEBHOOK_URL: ${SUPPORT_WEBHOOK_URL:-}
+  SUPPORT_WEBHOOK_SECRET: ${SUPPORT_WEBHOOK_SECRET:-}
 
 services:
   app:

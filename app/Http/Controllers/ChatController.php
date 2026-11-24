@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\KnowledgeRetriever;
 use App\Services\OpenAiClient;
+use App\Services\SupportWebhook;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -105,15 +106,20 @@ final class ChatController extends Controller
     private function handoff(int $conversationId, string $turnId, string $reason, ?array $source = null): JsonResponse
     {
         DB::transaction(function () use ($conversationId, $turnId, $reason, $source) {
-            DB::table('conversations')->where('id', $conversationId)->update([
+            $transitioned = DB::table('conversations')->where('id', $conversationId)->whereNull('escalated_at')->update([
                 'escalated_at' => now(),
                 'escalation_reason' => $reason,
             ]);
+
+            if ($transitioned === 0) {
+                return;
+            }
 
             $message = $reason === 'refund_terms_unavailable'
                 ? 'The returns policy explains how to request a return. Support will need to confirm whether a refund applies.'
                 : 'I don’t have enough information to answer that. I’ve marked this conversation for human support.';
             $this->record($conversationId, $turnId, 'assistant', $message, $source);
+            app(SupportWebhook::class)->recordEscalation($conversationId, $reason);
         });
 
         return response()->json($this->chatState($conversationId));

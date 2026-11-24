@@ -4,6 +4,11 @@ return [
 
     'chat_provider' => env('CHAT_PROVIDER', 'openai'),
 
+    'support_webhook' => [
+        'url' => env('SUPPORT_WEBHOOK_URL'),
+        'secret' => env('SUPPORT_WEBHOOK_SECRET'),
+    ],
+
     'gemini_embeddings' => [
         'key' => env('GEMINI_API_KEY'),
         'min_similarity' => (float) env('KNOWLEDGE_MIN_SIMILARITY', 0.55),

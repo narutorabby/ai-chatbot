@@ -10,6 +10,8 @@ export QUEUE_CONNECTION=sync
 export OPENAI_API_KEY=
 export GROQ_API_KEY=
 export GEMINI_API_KEY=
+export SUPPORT_WEBHOOK_URL=
+export SUPPORT_WEBHOOK_SECRET=
 export CHAT_PROVIDER=openai
 
 exec sh docker/entrypoint.sh vendor/bin/phpunit "$@"

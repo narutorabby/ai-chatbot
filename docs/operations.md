@@ -9,6 +9,8 @@ The Compose stack starts MySQL, waits until the app's database credentials can r
 | `GROQ_API_KEY` | Empty by default. Required when Groq is selected. |
 | `GEMINI_API_KEY` | Optional. Enables semantic retrieval after articles have been indexed. |
 | `KNOWLEDGE_MIN_SIMILARITY` | Initial cosine cutoff, 0.55. Tune against live evaluation questions. |
+| `SUPPORT_WEBHOOK_URL` | Optional fixed destination for new handoff events. Use HTTPS for a real receiver. |
+| `SUPPORT_WEBHOOK_SECRET` | Shared HMAC signing secret. Required when delivery is enabled. |
 | `GROQ_MODEL` | `openai/gpt-oss-20b` by default. |
 | `OPENAI_MODEL` | `gpt-5-mini`. A replacement model must support the Responses API with low reasoning effort. |
 | `APP_PORT` | `8000`, published only to loopback |
@@ -38,3 +40,30 @@ Compose is the local development setup. A public environment will need HTTPS, a 
 - A chat request with an invalid CSRF token returned HTTP 419. With a valid session and an empty API key, the endpoint returned HTTP 503.
 - The isolated Laravel suite passed 10 tests and 74 assertions. It covers validation, request limits, recent conversation context, persistence, retries, incomplete replies, and routing to Groq with simulated provider responses.
 - A live Groq request with `openai/gpt-oss-20b` returned HTTP 200. Both messages were restored from MySQL on refresh. The app logged 117 input tokens and 67 output tokens for this smoke test.
+
+## Handoff webhook
+
+The worker sends a JSON POST containing `id` (event UUID), `type` (`support.escalated`), `conversation_id` (public UUID), and `reason` (machine-readable code). It sends no transcript or customer contact details. It includes these headers:
+
+| Header | Meaning |
+| --- | --- |
+| `X-Trailcase-Event-Id` | Stable UUID for deduplication |
+| `X-Trailcase-Timestamp` | Unix seconds for the current delivery attempt |
+| `X-Trailcase-Signature` | `sha256=` followed by HMAC-SHA256 of the timestamp, a literal period, and the raw request body |
+
+Receivers should verify the HMAC with a constant-time comparison, reject stale timestamps, and deduplicate by event UUID before performing side effects. A receiver that already processed an event should return a 2xx response for the duplicate. Each retry keeps the same event ID and JSON body and signs it with a fresh timestamp.
+
+The worker allows three total attempts. Connection failures, HTTP 408 and 429, and server errors retry after 5 and then 15 seconds. A 2xx response marks the event delivered. Other responses fail the job immediately. Inspect `webhook_events` for status, attempt count, and the last HTTP status. Without both settings, new handoffs record a skipped event. Enable delivery before creating a new test handoff.
+
+### Verify locally
+
+In your local `.env`, set `SUPPORT_WEBHOOK_URL=http://app:8090/events` and a temporary `SUPPORT_WEBHOOK_SECRET`. Run:
+
+```sh
+docker compose up --build --detach --wait
+docker compose exec -d app sh -c 'php -S 0.0.0.0:8090 tests/Fixtures/webhook-receiver.php >/tmp/trailcase-webhook.log 2>&1'
+```
+
+Ask **If I return it, am I guaranteed a refund?** in a fresh chat. After the worker retries, run `docker compose exec -T app cat /tmp/trailcase-webhook.log`. The receiver validates the signature, simulates a 503, then returns 204 for the same event ID. Close the test receiver by removing the temporary settings and rerunning `docker compose up --detach --wait`.
+
+The local Docker smoke test verified both signatures and observed HTTP 503 followed by HTTP 204 for the same UUID. The Laravel suite passed 16 tests and 146 assertions, including event uniqueness and retry state.
