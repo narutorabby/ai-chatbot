@@ -191,6 +191,44 @@ final class ChatTest extends TestCase
         $this->get('/')->assertViewHas('initial', fn ($initial) => $initial['messages'][1]->source === $source);
     }
 
+    public function test_indexed_vectors_rank_articles_for_questions_outside_the_phrase_matcher(): void
+    {
+        config(['services.gemini_embeddings.key' => 'embedding-test-key']);
+        DB::table('knowledge_articles')->insert([
+            'slug' => 'shipping-policy',
+            'title' => 'Shipping Policy',
+            'body' => 'Standard shipping takes five days.',
+        ]);
+        Http::fake([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent' => function (Request $request) {
+                $this->assertTrue($request->hasHeader('x-goog-api-key', 'embedding-test-key'));
+                $text = $request['content']['parts'][0]['text'];
+                $vector = match (true) {
+                    str_contains($text, 'Trailcase Returns Policy') => [1, 0],
+                    str_contains($text, 'Shipping Policy') => [0, 1],
+                    $text === 'Can I give the suitcase back after delivery?' => [2, 0.1],
+                    default => [-1, -1],
+                };
+                $this->assertSame(str_contains($text, 'Policy') ? 'RETRIEVAL_DOCUMENT' : 'RETRIEVAL_QUERY', $request['taskType']);
+
+                return Http::response(['embedding' => ['values' => $vector]]);
+            },
+            'https://api.openai.com/v1/responses' => Http::response($this->reply()),
+        ]);
+
+        $this->artisan('knowledge:index')->expectsOutput('Indexed 2 articles.')->assertSuccessful();
+        $this->artisan('knowledge:index')->expectsOutput('Indexed 0 articles.')->assertSuccessful();
+        Http::assertSentCount(2);
+
+        $this->get('/')->assertOk();
+        $this->postJson('/chat/messages', ['message' => 'Can I give the suitcase back after delivery?', 'turn_id' => Str::uuid()->toString()])
+            ->assertOk()->assertJsonPath('messages.1.source.slug', 'returns-policy');
+        $this->postJson('/chat/messages', ['message' => 'Can you recommend a restaurant?', 'turn_id' => Str::uuid()->toString()])
+            ->assertOk()->assertJsonPath('messages.3.source', null);
+
+        Http::assertSentCount(6);
+    }
+
     private function reply(): array
     {
         return [

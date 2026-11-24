@@ -22,6 +22,8 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       CHAT_PROVIDER: ${CHAT_PROVIDER:-openai}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      KNOWLEDGE_MIN_SIMILARITY: ${KNOWLEDGE_MIN_SIMILARITY:-0.55}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5-mini}
     volumes:

@@ -4,6 +4,11 @@ return [
 
     'chat_provider' => env('CHAT_PROVIDER', 'openai'),
 
+    'gemini_embeddings' => [
+        'key' => env('GEMINI_API_KEY'),
+        'min_similarity' => (float) env('KNOWLEDGE_MIN_SIMILARITY', 0.55),
+    ],
+
     'groq' => [
         'key' => env('GROQ_API_KEY'),
         'model' => env('GROQ_MODEL', 'openai/gpt-oss-20b'),

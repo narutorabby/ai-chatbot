@@ -7,6 +7,8 @@ The Compose stack starts MySQL, waits until the app's database credentials can r
 | `OPENAI_API_KEY` | Empty by default. Set locally for live responses. |
 | `CHAT_PROVIDER` | `openai` by default. Set to `groq` for a local Groq live test. |
 | `GROQ_API_KEY` | Empty by default. Required when Groq is selected. |
+| `GEMINI_API_KEY` | Optional. Enables semantic retrieval after articles have been indexed. |
+| `KNOWLEDGE_MIN_SIMILARITY` | Initial cosine cutoff, 0.55. Tune against live evaluation questions. |
 | `GROQ_MODEL` | `openai/gpt-oss-20b` by default. |
 | `OPENAI_MODEL` | `gpt-5-mini`. A replacement model must support the Responses API with low reasoning effort. |
 | `APP_PORT` | `8000`, published only to loopback |
