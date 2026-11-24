@@ -75,3 +75,11 @@ Create an admin with `docker compose exec app php artisan support:create-admin a
 An admin can view open and resolved handoffs, reply to open conversations, and resolve them. Customer messages and support replies share the same transcript. Customers refresh to see replies and can start a new chat after resolution.
 
 The Docker suite passed 19 tests and 189 assertions, including guest and non-admin access checks. A MySQL smoke test used separate customer and admin sessions to verify handoff, sign-in, a human reply, resolution, and customer refresh.
+
+## Manage knowledge articles
+
+Sign in to `/support/knowledge` as an admin. New articles open as drafts in the form. Set the status to **Published** and save before selecting **Index saved article**. This button sends the saved text to Gemini and shows whether the vector is current. If you edit the title or text, index the saved version again. If indexing fails, the article stays saved and the previous vector remains ineligible for semantic search until reindexing succeeds.
+
+Use **Archived** to remove an article from retrieval. With Gemini configured, `docker compose exec app php artisan knowledge:index` indexes all published articles whose content or model has changed. The built-in phrase matcher is limited to the original returns article, so newly published articles need indexing to appear in chat.
+
+The Docker suite passed 22 tests and 215 assertions. A live MySQL, Gemini, and Groq test created a draft shipping article, published and indexed it, verified a sourced five-business-day reply, and archived the article.

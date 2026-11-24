@@ -25,6 +25,8 @@ docker compose exec app php artisan support:create-admin admin@example.test
 
 Ask **If I return it, am I guaranteed a refund?** in a fresh chat. In a separate browser session, sign in at [localhost:8000/support](http://localhost:8000/support), open the handoff, send a reply, and resolve it. Refresh the customer chat to see the human reply and resolved state.
 
+Open **Knowledge base** from the support navigation to create or edit an article. Save it as **Published**, then choose **Index saved article** if Gemini embeddings are configured. Archive an article to remove it from future searches. Earlier chat replies retain their original source excerpts.
+
 ## Test
 
 ```sh

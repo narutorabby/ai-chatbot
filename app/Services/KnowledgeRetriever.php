@@ -16,7 +16,7 @@ final class KnowledgeRetriever
     public function retrieve(string $question): ?array
     {
         if ($this->embeddings->enabled()) {
-            $articles = DB::table('knowledge_articles')->where('embedding_model', GeminiEmbeddings::MODEL)
+            $articles = DB::table('knowledge_articles')->where('status', 'published')->where('embedding_model', GeminiEmbeddings::MODEL)
                 ->whereNotNull('embedding')->orderBy('id')->get()
                 ->filter(fn ($article) => $article->embedding_content_hash === hash('sha256', self::articleText($article)));
 
@@ -41,6 +41,7 @@ final class KnowledgeRetriever
         }
 
         $article = DB::table('knowledge_articles')
+            ->where('status', 'published')
             ->where('slug', 'returns-policy')
             ->first(['slug', 'title', 'body']);
 

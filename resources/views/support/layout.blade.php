@@ -11,6 +11,10 @@
         <header class="mb-8 flex items-center justify-between gap-4">
             <a href="{{ route('support.index') }}" class="font-semibold text-emerald-900">Trailcase Support</a>
             @can('manage-support')
+                <nav aria-label="Support navigation" class="flex flex-wrap gap-3 text-sm font-semibold text-emerald-900">
+                    <a href="{{ route('support.index') }}">Inbox</a>
+                    <a href="{{ route('support.knowledge.index') }}">Knowledge base</a>
+                </nav>
                 <form method="post" action="{{ route('support.logout') }}">
                     @csrf
                     <button class="rounded-lg border border-stone-300 px-3 py-2 text-sm">Sign out</button>

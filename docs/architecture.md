@@ -52,3 +52,7 @@ Handoff also writes one `support.escalated` event and, when configured, a delive
 Laravel session authentication and the `manage-support` gate protect the Blade inbox. The `users.is_admin` flag defaults to false. Only handed-off conversations are addressable through the inbox. An admin reply is a `support` message attributed to `messages.author_id`. The `conversations.resolved_at` timestamp closes the thread and moves it to the resolved view.
 
 Replies and resolution lock the conversation row before writing, as do subsequent customer messages in a handed-off conversation. A customer refresh reads support replies using the original session's conversation ID. Starting a new chat clears that session reference while retaining the earlier transcript in the inbox.
+
+## Knowledge-base administration
+
+The same admin gate protects article management. Articles can be draft, published, or archived. Both retrieval paths filter to published articles. The UI and CLI use the same indexing service. It skips current embeddings and checks that the saved title, body, and status still match before writing a generated vector. The retriever checks the content hash before using an embedding. A policy edit therefore retains the old citation in past chats and keeps its old vector out of semantic search.
